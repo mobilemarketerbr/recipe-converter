@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Конвертер рецептов</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #EFE6D3;
+    --paper-2: #E5DAC2;
+    --ink: #241C15;
+    --ink-soft: #5B5040;
+    --mustard: #B07A1E;
+    --mustard-deep: #8C5E12;
+    --teal: #3E6259;
+    --rule: #C9BC9C;
+    --white: #FBF8F1;
+    --error: #A23B2E;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.5;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:36px 20px 80px;}
+  header{position:relative;margin-bottom:32px;border-bottom:2px solid var(--ink);padding-bottom:18px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--mustard-deep);margin-bottom:6px;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:38px;
+    margin:0 0 6px;
+    letter-spacing:-.01em;
+  }
+  .sub{color:var(--ink-soft);font-size:14.5px;max-width:520px;}
+
+  .header-key-btn{position:absolute;top:0;right:0;padding:7px 12px;font-size:11px;}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(36,28,21,0.55);
+    display:flex;align-items:center;justify-content:center;
+    z-index:100;padding:20px;
+  }
+  .modal-overlay[hidden]{display:none;}
+  .modal{
+    background:var(--white);border:1px solid var(--ink);border-radius:6px;
+    padding:26px 28px;max-width:440px;width:100%;
+  }
+  .modal h2{font-family:'Fraunces',serif;font-size:20px;margin:0 0 10px;}
+  .modal-desc{color:var(--ink-soft);font-size:13px;margin:0 0 14px;line-height:1.5;}
+  .modal-desc a{color:var(--mustard-deep);}
+
+  .step{
+    background:var(--white);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:24px 24px 26px;
+    margin-bottom:20px;
+    position:relative;
+  }
+  .step-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px;}
+  .step-num{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;color:var(--mustard-deep);
+    border:1px solid var(--mustard-deep);
+    border-radius:50%;
+    width:24px;height:24px;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .step-title{font-family:'Fraunces',serif;font-weight:600;font-size:20px;}
+  .step-desc{color:var(--ink-soft);font-size:13.5px;margin:-8px 0 16px 36px;}
+
+  .tabs{display:flex;gap:0;margin-bottom:14px;border-bottom:1px solid var(--rule);}
+  .tab{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;
+    padding:8px 14px;cursor:pointer;color:var(--ink-soft);
+    border-bottom:2px solid transparent;margin-bottom:-1px;
+  }
+  .tab.active{color:var(--ink);border-bottom-color:var(--mustard);}
+
+  .view-tabs{display:flex;gap:0;margin-bottom:24px;border-bottom:1px solid var(--ink);}
+  .view-tab{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;text-transform:uppercase;letter-spacing:.06em;
+    padding:10px 16px;cursor:pointer;color:var(--ink-soft);
+    border-bottom:2px solid transparent;margin-bottom:-1px;
+  }
+  .view-tab.active{color:var(--ink);border-bottom-color:var(--mustard);}
+
+  textarea, input[type=text], input[type=number], select{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    padding:9px 11px;
+    border:1px solid var(--rule);
+    border-radius:3px;
+    background:var(--white);
+    color:var(--ink);
+    width:100%;
+  }
+  textarea{min-height:130px;resize:vertical;}
+  textarea:focus, input:focus, select:focus{outline:2px solid var(--mustard);outline-offset:1px;}
+
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:120px;}
+  .field label{font-size:12px;color:var(--ink-soft);}
+
+  button{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;
+    background:var(--ink);color:var(--white);
+    border:none;border-radius:3px;
+    padding:11px 18px;cursor:pointer;
+  }
+  button:hover{background:var(--mustard-deep);}
+  button:disabled{background:#b8ac93;cursor:default;}
+  button.ghost{
+    background:transparent;color:var(--ink);border:1px solid var(--ink);
+  }
+  button.ghost:hover{background:var(--ink);color:var(--white);}
+
+  .file-drop{
+    border:1.5px dashed var(--rule);
+    border-radius:4px;
+    padding:22px;text-align:center;color:var(--ink-soft);
+    font-size:13px;cursor:pointer;
+  }
+  .file-drop.has-file{border-color:var(--teal);color:var(--teal);}
+  .file-drop img{max-height:120px;margin-top:10px;border-radius:3px;}
+
+  .ingredients-table{width:100%;border-collapse:collapse;font-size:14px;}
+  .ingredients-table th{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--ink-soft);text-align:left;
+    padding:6px 8px;border-bottom:1px solid var(--rule);
+  }
+  .ingredients-table td{padding:5px 8px;border-bottom:1px solid #EEE6D3;}
+  .ingredients-table input, .ingredients-table select{padding:6px 8px;font-size:13.5px;}
+  .ingredients-table tr.cream-row td{background:var(--paper-2);}
+  .amount-chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;font-size:13px;
+    background:var(--paper-2);
+    border-radius:3px;padding:5px 8px;
+    display:inline-block;min-width:56px;text-align:right;
+  }
+
+  .toggle-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .toggle-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--mustard-deep);}
+  .toggle-row .toggle-label{font-weight:500;font-size:14.5px;}
+  .sub-panel{
+    margin-left:26px;padding:14px 16px;background:var(--paper-2);
+    border-radius:4px;margin-bottom:6px;
+  }
+  .sub-panel[hidden]{display:none;}
+
+  .gauge-wrap{display:flex;align-items:center;gap:14px;margin-top:10px;}
+  .gauge-text{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink-soft);}
+  .gauge-factor{font-family:'Fraunces',serif;font-weight:700;font-size:22px;color:var(--teal);}
+
+  .recipe-card{
+    background:var(--white);border:1px solid var(--ink);border-radius:4px;
+    padding:26px 28px;
+  }
+  .recipe-card h2{font-family:'Fraunces',serif;font-size:24px;margin:0 0 4px;}
+  .recipe-meta{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin-bottom:18px;}
+  .recipe-card h3{font-family:'IBM Plex Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mustard-deep);margin:18px 0 8px;}
+  .recipe-card ul{margin:0;padding-left:0;list-style:none;}
+  .recipe-card li{display:flex;gap:10px;padding:4px 0;border-bottom:1px dotted var(--rule);font-size:14.5px;}
+  .recipe-card ol{padding-left:20px;font-size:14.5px;}
+  .recipe-card ol li{border:none;display:list-item;padding:4px 0;}
+
+  .catalog-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 4px;border-bottom:1px dotted var(--rule);
+    cursor:pointer;font-size:14.5px;
+  }
+  .catalog-item:hover{background:var(--paper-2);}
+  .catalog-item-name{font-family:'IBM Plex Mono',monospace;font-size:13px;}
+
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);margin-top:10px;}
+  .status.error{color:var(--error);}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="ghost header-key-btn" id="openApiKeyBtn" title="Свой API-ключ Anthropic">⚙ API-ключ</button>
+    <div class="eyebrow">Прототип · кухонный инструмент</div>
+    <h1>Конвертер рецептов</h1>
+    <div class="sub">Распознаёт рецепт из текста или фото, пересчитывает под форму, переводит объём в граммы и язык — на другой.</div>
+  </header>
+
+  <div class="modal-overlay" id="apiKeyModalOverlay" hidden>
+    <div class="modal">
+      <h2>Ваш API-ключ Anthropic</h2>
+      <div class="modal-desc">
+        Серверный ключ этого приложения не настроен (или недоступен), поэтому нужен ваш собственный ключ Anthropic.
+        Он хранится только в этом браузере (localStorage) и отправляется напрямую в Anthropic — на наш сервер он не попадает.
+        Получить ключ можно на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.
+      </div>
+      <div class="field">
+        <label>API key</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-...">
+      </div>
+      <div class="actions">
+        <button id="apiKeySaveBtn">Сохранить</button>
+        <button class="ghost" id="apiKeyClearBtn">Удалить ключ</button>
+        <button class="ghost" id="apiKeyCloseBtn">Закрыть</button>
+      </div>
+      <div class="status" id="apiKeyStatus"></div>
+    </div>
+  </div>
+
+  <div class="view-tabs">
+    <div class="view-tab active" data-view="converter">Конвертер</div>
+    <div class="view-tab" data-view="catalog">Каталог</div>
+  </div>
+
+  <div id="view-converter">
+
+  <!-- STEP 1: INPUT -->
+  <div class="step">
+    <div class="step-head"><div class="step-num">1</div><div class="step-title">Рецепт</div></div>
+    <div class="step-desc">Вставьте текст или загрузите скриншот</div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="text">Текст</div>
+      <div class="tab" data-tab="image">Скриншот</div>
+    </div>
+
+    <div id="tab-text">
+      <textarea id="recipeText" placeholder="Вставьте текст рецепта сюда…"></textarea>
+    </div>
+    <div id="tab-image" hidden>
+      <div class="file-drop" id="fileDrop">
+        Нажмите, чтобы выбрать изображение
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <div id="previewWrap"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="parseBtn">Распознать рецепт</button>
+    </div>
+    <div class="status" id="parseStatus"></div>
+  </div>
+
+  <!-- STEP 2: INGREDIENTS -->
+  <div class="step" id="step2" hidden>
+    <div class="step-head"><div class="step-num">2</div><div class="step-title">Ингредиенты и рецепт</div></div>
+    <div class="step-desc">Проверьте и поправьте, если распознано неточно</div>
+
+    <div class="field" style="margin-bottom:14px;">
+      <label>Название</label>
+      <input type="text" id="titleField">
+    </div>
+
+    <table class="ingredients-table" id="ingTable">
+      <thead><tr><th>Ингредиент</th><th style="width:90px">Кол-во</th><th style="width:90px">Ед.</th><th style="width:112px">Компонент</th><th style="width:36px"></th></tr></thead>
+      <tbody id="ingBody"></tbody>
+    </table>
+    <div class="actions" style="margin-top:10px;">
+      <button class="ghost" id="addIngBtn">+ строка</button>
+    </div>
+
+    <div class="field" style="margin-top:16px;">
+      <label>Инструкции</label>
+      <textarea id="instrField" style="min-height:110px;"></textarea>
+    </div>
+  </div>
+
+  <!-- STEP 3: CONVERSION -->
+  <div class="step" id="step3" hidden>
+    <div class="step-head"><div class="step-num">3</div><div class="step-title">Конвертация</div></div>
+    <div class="step-desc">Включите нужные преобразования</div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="panToggle">
+      <span class="toggle-label">Пересчитать под другую форму</span>
+    </div>
+    <div class="sub-panel" id="panPanel" hidden>
+      <div class="row">
+        <div class="field">
+          <label>Исходная форма</label>
+          <select id="panShapeFrom"><option value="round">Круглая</option><option value="rect">Прямоугольная/квадратная</option></select>
+        </div>
+        <div class="field" id="panFromRoundWrap"><label>Диаметр, см</label><input type="number" id="panFromD" value="20"></div>
+        <div class="field" id="panFromRectWrap" hidden>
+          <label>Длина × ширина, см</label>
+          <div style="display:flex;gap:6px;"><input type="number" id="panFromL" value="20"><input type="number" id="panFromW" value="20"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div class="field">
+          <label>Целевая форма</label>
+          <select id="panShapeTo"><option value="round">Круглая</option><option value="rect">Прямоугольная/квадратная</option></select>
+        </div>
+        <div class="field" id="panToRoundWrap"><label>Диаметр, см</label><input type="number" id="panToD" value="24"></div>
+        <div class="field" id="panToRectWrap" hidden>
+          <label>Длина × ширина, см</label>
+          <div style="display:flex;gap:6px;"><input type="number" id="panToL" value="20"><input type="number" id="panToW" value="28"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div class="field">
+          <label>Слоёв сейчас</label>
+          <input type="number" id="layersFrom" value="1" min="1">
+        </div>
+        <div class="field">
+          <label>Слоёв нужно</label>
+          <input type="number" id="layersTo" value="1" min="1">
+        </div>
+      </div>
+
+      <div id="creamDistroWrap" hidden>
+        <div class="row" style="margin-top:10px;">
+          <div class="field">
+            <label>Крем — между коржами, %</label>
+            <input type="number" id="creamBetweenPct" value="45" min="0" max="100">
+          </div>
+          <div class="field">
+            <label>Крем — верх, %</label>
+            <input type="number" id="creamTopPct" value="20" min="0" max="100">
+          </div>
+          <div class="field">
+            <label>Крем — бока, %</label>
+            <input type="number" id="creamSidesPct" value="35" min="0" max="100">
+          </div>
+        </div>
+        <div class="status" id="creamDistroStatus"></div>
+      </div>
+
+      <div class="gauge-wrap">
+        <span class="gauge-text">Коэффициент пересчёта:</span>
+        <span class="gauge-factor" id="scaleFactor">×1.00</span>
+      </div>
+      <div class="gauge-text" id="scaleBreakdown"></div>
+      <div class="status">Время выпечки формулой не пересчитывается — проверяйте готовность по цвету/шпажке, объём часто меняет время.</div>
+    </div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="unitsToggle">
+      <span class="toggle-label">Перевести чашки/унции/мл в граммы</span>
+    </div>
+    <div class="sub-panel" id="unitsPanel" hidden>
+      <div class="status">Используется таблица плотностей для частых продуктов; для незнакомых — запрос к Claude.</div>
+    </div>
+
+    <div class="toggle-row">
+      <input type="checkbox" id="translateToggle">
+      <span class="toggle-label">Перевести на другой язык</span>
+    </div>
+    <div class="sub-panel" id="translatePanel" hidden>
+      <div class="field" style="max-width:220px;">
+        <label>Язык</label>
+        <select id="langSelect">
+          <option value="EN">Английский</option>
+          <option value="RU">Русский</option>
+          <option value="PT">Португальский (BR)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="applyBtn">Применить и показать результат</button>
+    </div>
+    <div class="status" id="applyStatus"></div>
+  </div>
+
+  <!-- STEP 4: RESULT -->
+  <div class="step" id="step4" hidden>
+    <div class="step-head"><div class="step-num">4</div><div class="step-title">Результат</div></div>
+    <div class="recipe-card" id="resultCard"></div>
+    <div class="actions">
+      <button class="ghost" id="copyBtn">Скопировать текст</button>
+      <button class="ghost" id="saveCatalogBtn">Сохранить в каталог</button>
+    </div>
+  </div>
+
+  </div>
+
+  <!-- CATALOG VIEW -->
+  <div id="view-catalog" hidden>
+    <div class="step" id="catalogListStep">
+      <div class="step-head"><div class="step-title">Каталог рецептов</div></div>
+      <div class="step-desc">Сохранённые версии пересчитанных рецептов — хранятся в этом браузере</div>
+      <div id="catalogList"></div>
+      <div class="status" id="catalogEmpty">Пока нет сохранённых рецептов.</div>
+    </div>
+
+    <div class="step" id="catalogDetailStep" hidden>
+      <div class="step-head"><div class="step-title">Рецепт из каталога</div></div>
+      <div class="recipe-card" id="catalogResultCard"></div>
+      <div class="actions">
+        <button class="ghost" id="catalogBackBtn">← Назад к каталогу</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const densityGML = {
+  "мука":0.53,"flour":0.53,"farinha":0.53,
+  "сахар":0.845,"sugar":0.845,"açúcar":0.845,
+  "сахарная пудра":0.56,"powdered sugar":0.56,"açúcar de confeiteiro":0.56,
+  "коричневый сахар":0.93,"brown sugar":0.93,"açúcar mascavo":0.93,
+  "масло сливочное":0.959,"butter":0.959,"manteiga":0.959,
+  "молоко":1.03,"milk":1.03,"leite":1.03,
+  "вода":1.0,"water":1.0,"água":1.0,
+  "мёд":1.42,"мед":1.42,"honey":1.42,"mel":1.42,
+  "растительное масло":0.92,"oil":0.92,"vegetable oil":0.92,"óleo":0.92,
+  "какао":0.51,"cocoa":0.51,"cacau":0.51,
+  "соль":1.2,"salt":1.2,"sal":1.2,
+  "разрыхлитель":0.9,"baking powder":0.9,"fermento":0.9,
+  "овсянка":0.41,"oats":0.41,"aveia":0.41,
+  "рис":0.85,"rice":0.85,"arroz":0.85,
+  "сливочный сыр":1.0,"cream cheese":1.0,"cream_cheese":1.0
+};
+const mlPerUnit = {
+  "cup":236.588,"cups":236.588,"чашка":236.588,"чашки":236.588,"xícara":236.588,"xícaras":236.588,
+  "tbsp":14.787,"tablespoon":14.787,"ст.л.":14.787,"colher de sopa":14.787,
+  "tsp":4.929,"teaspoon":4.929,"ч.л.":4.929,"colher de chá":4.929,
+  "fl oz":29.5735,"floz":29.5735,"oz":29.5735,
+  "ml":1,"мл":1,
+  "l":1000,"л":1000
+};
+const weightUnits = ["g","g.","г","gr","kg","кг","oz_wt","lb"]; // oz here treated as fl oz above; weight oz not distinguished in this prototype
+
+let apiCallCount = 0;
+
+function setStatus(el, text, isError){
+  el.textContent = text;
+  el.className = "status" + (isError ? " error" : "");
+}
+
+// ---------- ANTHROPIC API: server proxy (.env) with bring-your-own-key fallback ----------
+const API_KEY_STORAGE = "anthropicApiKey";
+
+function getStoredApiKey(){
+  return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+}
+function claudeErrorMessage(status, data){
+  if(status === 401) return "Неверный или отозванный API-ключ. Проверьте его в настройках (⚙ API-ключ).";
+  if(data && data.error && data.error.message) return data.error.message;
+  return `Ошибка API Anthropic (${status})`;
+}
+function extractText(data){
+  return (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+}
+
+// Tries the server-side proxy first (works out of the box if ANTHROPIC_API_KEY is set in .env).
+// Returns null if the proxy is unavailable or has no key configured, so the caller can fall back.
+async function tryServerProxy(body){
+  let res;
+  try{
+    res = await fetch("/api/claude", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+  }catch(e){
+    return null; // proxy route unreachable (e.g. plain static hosting, no backend)
+  }
+  if(res.status === 503 || res.status === 404) return null; // no server key configured / no route
+  let data;
+  try{ data = await res.json(); }catch(e){ return null; }
+  if(!res.ok) throw new Error(claudeErrorMessage(res.status, data));
+  return extractText(data);
+}
+
+async function callClaudeDirect(body){
+  const apiKey = getStoredApiKey();
+  if(!apiKey) throw new Error("NO_API_KEY");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(claudeErrorMessage(res.status, data));
+  return extractText(data);
+}
+
+async function callClaude(messages, extra){
+  extra = extra || {};
+  const body = { model: "claude-sonnet-4-6", max_tokens: extra.max_tokens || 1500, messages };
+  const viaProxy = await tryServerProxy(body);
+  if(viaProxy !== null) return viaProxy;
+  return callClaudeDirect(body);
+}
+
+function stripFences(s){
+  return s.replace(/```json/g,"").replace(/```/g,"").trim();
+}
+
+// ---------- API KEY MODAL ----------
+function openApiKeyModal(){
+  document.getElementById("apiKeyInput").value = getStoredApiKey();
+  document.getElementById("apiKeyStatus").textContent = "";
+  document.getElementById("apiKeyModalOverlay").hidden = false;
+}
+function closeApiKeyModal(){
+  document.getElementById("apiKeyModalOverlay").hidden = true;
+}
+document.getElementById("openApiKeyBtn").addEventListener("click", openApiKeyModal);
+document.getElementById("apiKeyCloseBtn").addEventListener("click", closeApiKeyModal);
+document.getElementById("apiKeyModalOverlay").addEventListener("click", (e)=>{
+  if(e.target.id === "apiKeyModalOverlay") closeApiKeyModal();
+});
+document.getElementById("apiKeySaveBtn").addEventListener("click", ()=>{
+  const statusEl = document.getElementById("apiKeyStatus");
+  const val = document.getElementById("apiKeyInput").value.trim();
+  if(!val){
+    setStatus(statusEl, "Введите ключ.", true);
+    return;
+  }
+  localStorage.setItem(API_KEY_STORAGE, val);
+  setStatus(statusEl, "Ключ сохранён в этом браузере.", false);
+  setTimeout(closeApiKeyModal, 900);
+});
+document.getElementById("apiKeyClearBtn").addEventListener("click", ()=>{
+  localStorage.removeItem(API_KEY_STORAGE);
+  document.getElementById("apiKeyInput").value = "";
+  setStatus(document.getElementById("apiKeyStatus"), "Ключ удалён.", false);
+});
+
+// ---------- TABS ----------
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById("tab-text").hidden = tab.dataset.tab !== "text";
+    document.getElementById("tab-image").hidden = tab.dataset.tab !== "image";
+  });
+});
+
+// ---------- TOP-LEVEL VIEW TABS ----------
+document.querySelectorAll(".view-tab").forEach(tab=>{
+  tab.addEventListener("click", ()=>{
+    document.querySelectorAll(".view-tab").forEach(t=>t.classList.remove("active"));
+    tab.classList.add("active");
+    const view = tab.dataset.view;
+    document.getElementById("view-converter").hidden = view !== "converter";
+    document.getElementById("view-catalog").hidden = view !== "catalog";
+    if(view === "catalog") showCatalogList();
+  });
+});
+
+let uploadedImageBase64 = null;
+let uploadedImageMediaType = null;
+document.getElementById("fileDrop").addEventListener("click", ()=> document.getElementById("fileInput").click());
+document.getElementById("fileInput").addEventListener("change", (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  uploadedImageMediaType = file.type;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    uploadedImageBase64 = reader.result.split(",")[1];
+    const drop = document.getElementById("fileDrop");
+    drop.classList.add("has-file");
+    document.getElementById("previewWrap").innerHTML = `<img src="${reader.result}">`;
+  };
+  reader.readAsDataURL(file);
+});
+
+// ---------- STEP 1: PARSE ----------
+let recipeData = null;
+
+document.getElementById("parseBtn").addEventListener("click", async ()=>{
+  const statusEl = document.getElementById("parseStatus");
+  const isImageTab = !document.getElementById("tab-image").hidden;
+  const text = document.getElementById("recipeText").value.trim();
+
+  if(isImageTab && !uploadedImageBase64){
+    setStatus(statusEl, "Загрузите изображение", true); return;
+  }
+  if(!isImageTab && !text){
+    setStatus(statusEl, "Вставьте текст рецепта", true); return;
+  }
+
+  setStatus(statusEl, "Распознаю…", false);
+  document.getElementById("parseBtn").disabled = true;
+
+  const instruction = `Извлеки рецепт и верни ТОЛЬКО JSON без пояснений и без markdown, формата:
+{"title": "...", "servings": "...", "panShape": "round|rect|null", "panDims": "строка с размерами как в тексте или null",
+"gramUnit": "как в этом рецепте (на его языке) принято сокращать «граммы», например 'г' для русского или 'g' для английского/португальского",
+"ingredients": [{"name":"...", "amount": число,
+  "unit":"единица измерения ТОЧНО как написано в исходном тексте рецепта, на его языке (например 'г', 'ст.л.', 'чашка', 'xícara', 'colher de sopa', 'шт')",
+  "unitNorm":"та же единица, нормализованная на английском для расчётов: g, kg, ml, l, cup, tbsp, tsp, oz, pcs, taste и т.п.",
+  "component":"к какой части торта относится ингредиент: 'sponge' (бисквит/корж — мука, яйца, сахар, разрыхлитель и т.п.), 'cream' (крем/начинка — сливки, маскарпоне, масло, шоколад для крема и т.п.), 'syrup' (пропитка — сироп, ликёр, сок для смачивания коржей) или 'other', если не подходит ни к одному. В первую очередь смотри на заголовки/группы в исходном тексте (например 'Для бисквита', 'Крем', 'Пропитка'); если их нет — суди по типу ингредиента."}],
+"instructions": ["шаг 1", "шаг 2", ...]}
+Числа в amount — только number (дробные через точку). Если ингредиент без числа (например "по вкусу"), amount: null, unit: как в тексте рецепта (например "по вкусу"), unitNorm: "taste".`;
+
+  let content;
+  if(isImageTab){
+    content = [
+      { type:"image", source:{ type:"base64", media_type: uploadedImageMediaType, data: uploadedImageBase64 } },
+      { type:"text", text: instruction }
+    ];
+  } else {
+    content = [{ type:"text", text: instruction + "\n\nТекст рецепта:\n" + text }];
+  }
+
+  try{
+    const raw = await callClaude([{ role:"user", content }]);
+    const parsed = JSON.parse(stripFences(raw));
+    recipeData = parsed;
+    fillStep2(parsed);
+    setStatus(statusEl, "Готово", false);
+    document.getElementById("step2").hidden = false;
+    document.getElementById("step3").hidden = false;
+  }catch(err){
+    console.error(err);
+    if(err.message === "NO_API_KEY"){
+      setStatus(statusEl, "Добавьте свой API-ключ Anthropic (кнопка «⚙ API-ключ» вверху страницы).", true);
+      openApiKeyModal();
+    } else {
+      setStatus(statusEl, err.message || "Не получилось распознать. Попробуйте ещё раз или отредактируйте текст.", true);
+    }
+  }
+  document.getElementById("parseBtn").disabled = false;
+});
+
+function fillStep2(data){
+  document.getElementById("titleField").value = data.title || "";
+  document.getElementById("instrField").value = (data.instructions || []).join("\n");
+  const body = document.getElementById("ingBody");
+  body.innerHTML = "";
+  (data.ingredients || []).forEach(ing => addIngredientRow(ing));
+  if((data.ingredients||[]).length === 0) addIngredientRow({name:"",amount:"",unit:""});
+  updateCreamDistroVisibility();
+}
+
+const VALID_COMPONENTS = ["sponge","cream","syrup","other"];
+
+function addIngredientRow(ing){
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" class="ing-name" value="${(ing.name||"").replace(/"/g,'&quot;')}"></td>
+    <td><input type="text" class="ing-amount" value="${ing.amount ?? ""}"></td>
+    <td><input type="text" class="ing-unit" value="${ing.unit||""}"></td>
+    <td>
+      <select class="ing-component">
+        <option value="sponge">Бисквит</option>
+        <option value="cream">Крем</option>
+        <option value="syrup">Пропитка</option>
+        <option value="other">Другое</option>
+      </select>
+    </td>
+    <td><button class="ghost del-row" style="padding:5px 8px;">×</button></td>
+  `;
+  tr.dataset.unitNorm = ing.unitNorm || "";
+  const compSelect = tr.querySelector(".ing-component");
+  compSelect.value = VALID_COMPONENTS.includes(ing.component) ? ing.component : "other";
+  updateCreamRowHighlight(tr);
+  compSelect.addEventListener("change", ()=>{
+    updateCreamRowHighlight(tr);
+    updateCreamDistroVisibility();
+  });
+  tr.querySelector(".del-row").addEventListener("click", ()=>{
+    tr.remove();
+    updateCreamDistroVisibility();
+  });
+  document.getElementById("ingBody").appendChild(tr);
+}
+document.getElementById("addIngBtn").addEventListener("click", ()=> addIngredientRow({name:"",amount:"",unit:""}));
+
+function readIngredientsFromTable(){
+  return [...document.querySelectorAll("#ingBody tr")].map(tr=>({
+    name: tr.querySelector(".ing-name").value.trim(),
+    amount: parseFloat(tr.querySelector(".ing-amount").value.replace(",",".")) || null,
+    unit: tr.querySelector(".ing-unit").value.trim(),
+    unitNorm: tr.dataset.unitNorm || "",
+    component: tr.querySelector(".ing-component").value
+  })).filter(i=>i.name);
+}
+
+// ---------- STEP 3: TOGGLES ----------
+document.getElementById("panToggle").addEventListener("change", e=>{
+  document.getElementById("panPanel").hidden = !e.target.checked;
+  updateGauge();
+  updateCreamDistroVisibility();
+});
+document.getElementById("unitsToggle").addEventListener("change", e=>{
+  document.getElementById("unitsPanel").hidden = !e.target.checked;
+});
+document.getElementById("translateToggle").addEventListener("change", e=>{
+  document.getElementById("translatePanel").hidden = !e.target.checked;
+});
+document.getElementById("panShapeFrom").addEventListener("change", e=>{
+  document.getElementById("panFromRoundWrap").hidden = e.target.value !== "round";
+  document.getElementById("panFromRectWrap").hidden = e.target.value === "round";
+  updateGauge();
+});
+document.getElementById("panShapeTo").addEventListener("change", e=>{
+  document.getElementById("panToRoundWrap").hidden = e.target.value !== "round";
+  document.getElementById("panToRectWrap").hidden = e.target.value === "round";
+  updateGauge();
+});
+["panFromD","panFromL","panFromW","panToD","panToL","panToW","layersFrom","layersTo"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", updateGauge);
+});
+
+function panArea(shape, d, l, w){
+  if(shape === "round"){ const r = d/2; return Math.PI * r * r; }
+  return l * w;
+}
+function getPanScaleFactor(){
+  const shapeFrom = document.getElementById("panShapeFrom").value;
+  const shapeTo = document.getElementById("panShapeTo").value;
+  const areaFrom = panArea(shapeFrom, parseFloat(document.getElementById("panFromD").value), parseFloat(document.getElementById("panFromL").value), parseFloat(document.getElementById("panFromW").value));
+  const areaTo = panArea(shapeTo, parseFloat(document.getElementById("panToD").value), parseFloat(document.getElementById("panToL").value), parseFloat(document.getElementById("panToW").value));
+  if(!areaFrom || !areaTo) return 1;
+  return areaTo / areaFrom;
+}
+function getLayerScaleFactor(){
+  const layersFrom = parseFloat(document.getElementById("layersFrom").value) || 1;
+  const layersTo = parseFloat(document.getElementById("layersTo").value) || 1;
+  return layersTo / layersFrom;
+}
+function getTotalScaleFactor(){
+  return getPanScaleFactor() * getLayerScaleFactor();
+}
+function updateGauge(){
+  const areaFactor = getPanScaleFactor();
+  const layerFactor = getLayerScaleFactor();
+  const total = areaFactor * layerFactor;
+  document.getElementById("scaleFactor").textContent = "×" + total.toFixed(2);
+  document.getElementById("scaleBreakdown").textContent =
+    `×${areaFactor.toFixed(2)} (форма) × ${layerFactor.toFixed(2)} (слои) = ×${total.toFixed(2)}`;
+}
+
+// ---------- CREAM COMPONENT SCALING ----------
+function panPerimeter(shape, d, l, w){
+  if(shape === "round") return Math.PI * d; // окружность = π × диаметр
+  return 2 * (l + w);
+}
+function getPerimeterScaleFactor(){
+  const shapeFrom = document.getElementById("panShapeFrom").value;
+  const shapeTo = document.getElementById("panShapeTo").value;
+  const perimFrom = panPerimeter(shapeFrom, parseFloat(document.getElementById("panFromD").value), parseFloat(document.getElementById("panFromL").value), parseFloat(document.getElementById("panFromW").value));
+  const perimTo = panPerimeter(shapeTo, parseFloat(document.getElementById("panToD").value), parseFloat(document.getElementById("panToL").value), parseFloat(document.getElementById("panToW").value));
+  if(!perimFrom || !perimTo) return 1;
+  return perimTo / perimFrom;
+}
+function getCreamFactors(){
+  const areaFactor = getPanScaleFactor();
+  const layerFactor = getLayerScaleFactor();
+  const layersFrom = parseFloat(document.getElementById("layersFrom").value) || 1;
+  const layersTo = parseFloat(document.getElementById("layersTo").value) || 1;
+  // Между коржами: при 1 слое (исходном или целевом) кремовой прослойки нет — обнуляем.
+  const betweenFactor = (layersFrom <= 1 || layersTo <= 1) ? 0 : areaFactor * (layersTo - 1) / (layersFrom - 1);
+  const topFactor = areaFactor;
+  const sidesFactor = getPerimeterScaleFactor() * layerFactor;
+  return { betweenFactor, topFactor, sidesFactor };
+}
+function getCreamSplit(){
+  let b = parseFloat(document.getElementById("creamBetweenPct").value) || 0;
+  let t = parseFloat(document.getElementById("creamTopPct").value) || 0;
+  let s = parseFloat(document.getElementById("creamSidesPct").value) || 0;
+  let total = b + t + s;
+  if(total <= 0){ b = 45; t = 20; s = 35; total = 100; }
+  return { between: b/total, top: t/total, sides: s/total };
+}
+function validateCreamSplit(){
+  const b = parseFloat(document.getElementById("creamBetweenPct").value) || 0;
+  const t = parseFloat(document.getElementById("creamTopPct").value) || 0;
+  const s = parseFloat(document.getElementById("creamSidesPct").value) || 0;
+  const total = b + t + s;
+  const statusEl = document.getElementById("creamDistroStatus");
+  if(Math.abs(total - 100) > 0.5){
+    setStatus(statusEl, `Сумма ${total}% — должно быть 100%, доли будут пересчитаны пропорционально.`, true);
+  } else {
+    setStatus(statusEl, "", false);
+  }
+}
+["creamBetweenPct","creamTopPct","creamSidesPct"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", validateCreamSplit);
+});
+function hasCreamIngredients(){
+  return [...document.querySelectorAll("#ingBody .ing-component")].some(sel => sel.value === "cream");
+}
+function updateCreamDistroVisibility(){
+  document.getElementById("creamDistroWrap").hidden = !hasCreamIngredients();
+}
+function updateCreamRowHighlight(tr){
+  tr.classList.toggle("cream-row", tr.querySelector(".ing-component").value === "cream");
+}
+
+// ---------- CONVERSION LOGIC ----------
+function normalizeUnit(u){
+  return (u||"").trim().toLowerCase();
+}
+function getUnitKey(ing){
+  // Расчёты всегда идут по внутренней нормализованной единице (unitNorm),
+  // а не по unit, который показывается пользователю на языке рецепта.
+  return normalizeUnit(ing.unitNorm || ing.unit);
+}
+function findDensity(name){
+  const key = Object.keys(densityGML).find(k => name.toLowerCase().includes(k));
+  return key ? densityGML[key] : null;
+}
+
+async function convertUnitsToGrams(ingredients, gramUnit){
+  gramUnit = gramUnit || "g";
+  const unknown = [];
+  const result = ingredients.map(ing=>{
+    const key = getUnitKey(ing);
+    const mlFactor = mlPerUnit[key];
+    if(!mlFactor || ing.amount == null) return ing;
+    const density = findDensity(ing.name);
+    if(density){
+      return { ...ing, amount: Math.round(ing.amount * mlFactor * density), unit: gramUnit, unitNorm: "g" };
+    }
+    unknown.push(ing);
+    return ing;
+  });
+
+  if(unknown.length){
+    const prompt = `Дай приблизительную плотность (г/мл) для этих пищевых продуктов в формате JSON-объекта {"название1": число, ...}, без пояснений:\n` +
+      unknown.map(u=>u.name).join("\n");
+    try{
+      const raw = await callClaude([{role:"user", content:[{type:"text", text: prompt}]}], {max_tokens:400});
+      const dens = JSON.parse(stripFences(raw));
+      return result.map(ing=>{
+        const key = getUnitKey(ing);
+        const mlFactor = mlPerUnit[key];
+        if(!mlFactor || ing.amount == null || key === "g") return ing;
+        const d = dens[ing.name] || Object.values(dens)[0] || 1;
+        return { ...ing, amount: Math.round(ing.amount * mlFactor * d), unit: gramUnit, unitNorm: "g" };
+      });
+    }catch(e){
+      console.error("density fallback failed", e);
+      return result;
+    }
+  }
+  return result;
+}
+
+function pluralizeSloy(n){
+  n = Math.abs(Math.round(n));
+  const mod10 = n % 10, mod100 = n % 100;
+  if(mod10 === 1 && mod100 !== 11) return "слой";
+  if(mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) return "слоя";
+  return "слоёв";
+}
+function formatPanSizeLabel(){
+  const shapeTo = document.getElementById("panShapeTo").value;
+  if(shapeTo === "round"){
+    const d = document.getElementById("panToD").value.trim();
+    return d ? `${d}см` : "";
+  }
+  const l = document.getElementById("panToL").value.trim();
+  const w = document.getElementById("panToW").value.trim();
+  return (l && w) ? `${l}x${w}см` : "";
+}
+function buildCatalogName(baseTitle, opts){
+  const tokens = [];
+  if(opts.pan){
+    tokens.push("пересчет");
+    if(opts.panSizeLabel) tokens.push(opts.panSizeLabel);
+    if(opts.layersLabel) tokens.push(opts.layersLabel);
+  }
+  if(opts.units) tokens.push("граммы");
+  if(opts.translateLang) tokens.push(opts.translateLang);
+  const suffix = tokens.length ? "_" + tokens.join("_") : "";
+  return (baseTitle || "Рецепт") + suffix;
+}
+
+function applyPanScale(ingredients, factor, creamFactors, creamSplit){
+  return ingredients.map(ing=>{
+    if(ing.amount == null) return ing;
+    if(ing.component === "cream" && creamFactors && creamSplit){
+      const between = ing.amount * creamSplit.between * creamFactors.betweenFactor;
+      const top = ing.amount * creamSplit.top * creamFactors.topFactor;
+      const sides = ing.amount * creamSplit.sides * creamFactors.sidesFactor;
+      return { ...ing, amount: roundNice(between + top + sides) };
+    }
+    return { ...ing, amount: roundNice(ing.amount * factor) };
+  });
+}
+function roundNice(n){
+  if(n >= 10) return Math.round(n);
+  return Math.round(n*10)/10;
+}
+
+async function translateRecipe(data, lang){
+  const prompt = `Переведи этот рецепт на язык: ${lang}. Переведи title, названия ингредиентов (name), instructions, а также поля unit и gramUnit — замени их на естественное обозначение единиц измерения на языке ${lang} (например "cup" → "xícara" при переводе на португальский, "г" → "g" при переводе на английский). НЕ переводи и не меняй числа amount и служебные поля unitNorm и component — верни их без изменений. Верни только JSON той же структуры, без пояснений и markdown.\n\n${JSON.stringify(data)}`;
+  const raw = await callClaude([{role:"user", content:[{type:"text", text: prompt}]}], {max_tokens:1800});
+  return JSON.parse(stripFences(raw));
+}
+
+// ---------- STEP 3: APPLY ----------
+let lastResultData = null;
+let lastCatalogName = "";
+
+document.getElementById("applyBtn").addEventListener("click", async ()=>{
+  const statusEl = document.getElementById("applyStatus");
+  document.getElementById("applyBtn").disabled = true;
+  setStatus(statusEl, "Считаю…", false);
+
+  const originalTitle = document.getElementById("titleField").value.trim() || "Рецепт";
+  const appliedPan = document.getElementById("panToggle").checked;
+  const appliedUnits = document.getElementById("unitsToggle").checked;
+  const appliedTranslateLang = document.getElementById("translateToggle").checked ? document.getElementById("langSelect").value : "";
+  let panSizeLabel = "", layersLabel = "";
+  if(appliedPan){
+    panSizeLabel = formatPanSizeLabel();
+    const layersToStr = document.getElementById("layersTo").value.trim();
+    const layersToNum = parseFloat(layersToStr);
+    if(layersToStr && !isNaN(layersToNum)) layersLabel = `${layersToStr}${pluralizeSloy(layersToNum)}`;
+  }
+
+  let data = {
+    title: document.getElementById("titleField").value,
+    instructions: document.getElementById("instrField").value.split("\n").filter(Boolean),
+    ingredients: readIngredientsFromTable(),
+    gramUnit: (recipeData && recipeData.gramUnit) || "g"
+  };
+
+  try{
+    if(document.getElementById("panToggle").checked){
+      const factor = getTotalScaleFactor();
+      const creamFactors = getCreamFactors();
+      const creamSplit = getCreamSplit();
+      data.ingredients = applyPanScale(data.ingredients, factor, creamFactors, creamSplit);
+      data._panFactor = factor;
+    }
+    if(document.getElementById("unitsToggle").checked){
+      setStatus(statusEl, "Перевожу единицы в граммы…", false);
+      data.ingredients = await convertUnitsToGrams(data.ingredients, data.gramUnit);
+    }
+    if(document.getElementById("translateToggle").checked){
+      setStatus(statusEl, "Перевожу текст…", false);
+      const lang = document.getElementById("langSelect").value;
+      const translated = await translateRecipe(data, lang);
+      data = { ...translated, _panFactor: data._panFactor };
+    }
+    renderResult(data);
+    lastResultData = data;
+    lastCatalogName = buildCatalogName(originalTitle, {
+      pan: appliedPan, panSizeLabel, layersLabel,
+      units: appliedUnits, translateLang: appliedTranslateLang
+    });
+    setStatus(statusEl, "Готово", false);
+    document.getElementById("step4").hidden = false;
+    document.getElementById("step4").scrollIntoView({behavior:"smooth"});
+  }catch(err){
+    console.error(err);
+    if(err.message === "NO_API_KEY"){
+      setStatus(statusEl, "Добавьте свой API-ключ Anthropic (кнопка «⚙ API-ключ» вверху страницы).", true);
+      openApiKeyModal();
+    } else {
+      setStatus(statusEl, err.message || "Что-то пошло не так при конвертации.", true);
+    }
+  }
+  document.getElementById("applyBtn").disabled = false;
+});
+
+const COMPONENT_LABELS = { sponge: "Бисквит", cream: "Крем", syrup: "Пропитка", other: "Другое" };
+const COMPONENT_ORDER = ["sponge","cream","syrup","other"];
+
+function ingredientListHtml(list){
+  return `<ul>${list.map(i=>`<li><span class="amount-chip">${i.amount ?? ""} ${escapeHtml(i.unit||"")}</span> <span>${escapeHtml(i.name)}</span></li>`).join("")}</ul>`;
+}
+function groupIngredientsByComponent(ingredients){
+  const groups = {};
+  ingredients.forEach(ing=>{
+    const key = VALID_COMPONENTS.includes(ing.component) ? ing.component : "other";
+    (groups[key] = groups[key] || []).push(ing);
+  });
+  return groups;
+}
+function recipeCardHtml(data){
+  const factorNote = data._panFactor ? `Пересчитано ×${data._panFactor.toFixed(2)} от исходного объёма` : "";
+  const ingredients = data.ingredients || [];
+  const hasComponents = ingredients.some(i => i.component);
+  let ingredientsHtml;
+  if(hasComponents){
+    const groups = groupIngredientsByComponent(ingredients);
+    ingredientsHtml = COMPONENT_ORDER
+      .filter(key => groups[key] && groups[key].length)
+      .map(key => `<h3>${COMPONENT_LABELS[key]}</h3>${ingredientListHtml(groups[key])}`)
+      .join("");
+  } else {
+    ingredientsHtml = `<h3>Ингредиенты</h3>${ingredientListHtml(ingredients)}`;
+  }
+  return `
+    <h2>${escapeHtml(data.title||"Рецепт")}</h2>
+    <div class="recipe-meta">${factorNote}</div>
+    ${ingredientsHtml}
+    <h3>Инструкции</h3>
+    <ol>${(data.instructions||[]).map(s=>`<li>${escapeHtml(s)}</li>`).join("")}</ol>
+  `;
+}
+function renderResult(data){
+  const card = document.getElementById("resultCard");
+  card.innerHTML = recipeCardHtml(data);
+  card.dataset.plain = plainText(data);
+}
+function escapeHtml(s){
+  return (s||"").toString().replace(/[&<>"]/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+}
+function plainText(data){
+  let out = (data.title||"Рецепт") + "\n\nИнгредиенты:\n";
+  out += data.ingredients.map(i=>`- ${i.amount ?? ""} ${i.unit||""} ${i.name}`).join("\n");
+  out += "\n\nИнструкции:\n";
+  out += (data.instructions||[]).map((s,idx)=>`${idx+1}. ${s}`).join("\n");
+  return out;
+}
+document.getElementById("copyBtn").addEventListener("click", ()=>{
+  const plain = document.getElementById("resultCard").dataset.plain || "";
+  navigator.clipboard.writeText(plain);
+  const btn = document.getElementById("copyBtn");
+  const old = btn.textContent;
+  btn.textContent = "Скопировано";
+  setTimeout(()=> btn.textContent = old, 1400);
+});
+
+// ---------- CATALOG ----------
+const CATALOG_KEY = "recipeCatalog";
+
+function loadCatalog(){
+  try{
+    return JSON.parse(localStorage.getItem(CATALOG_KEY)) || [];
+  }catch(e){
+    return [];
+  }
+}
+function saveCatalogList(list){
+  localStorage.setItem(CATALOG_KEY, JSON.stringify(list));
+}
+function saveRecipeToCatalog(name, data){
+  const list = loadCatalog();
+  list.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2,8), name, savedAt: Date.now(), data });
+  saveCatalogList(list);
+  renderCatalogList();
+}
+function deleteFromCatalog(id){
+  saveCatalogList(loadCatalog().filter(r => r.id !== id));
+  renderCatalogList();
+}
+
+function renderCatalogList(){
+  const list = loadCatalog().sort((a,b)=> b.savedAt - a.savedAt);
+  const wrap = document.getElementById("catalogList");
+  document.getElementById("catalogEmpty").hidden = list.length > 0;
+  wrap.innerHTML = list.map(r => `
+    <div class="catalog-item" data-id="${r.id}">
+      <span class="catalog-item-name">${escapeHtml(r.name)}</span>
+      <button class="ghost catalog-del-btn" data-id="${r.id}" title="Удалить">×</button>
+    </div>
+  `).join("");
+  wrap.querySelectorAll(".catalog-item").forEach(item=>{
+    item.addEventListener("click", ()=> openCatalogRecipe(item.dataset.id));
+  });
+  wrap.querySelectorAll(".catalog-del-btn").forEach(btn=>{
+    btn.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      deleteFromCatalog(btn.dataset.id);
+    });
+  });
+}
+
+function openCatalogRecipe(id){
+  const item = loadCatalog().find(r => r.id === id);
+  if(!item) return;
+  document.getElementById("catalogResultCard").innerHTML = recipeCardHtml(item.data);
+  document.getElementById("catalogListStep").hidden = true;
+  document.getElementById("catalogDetailStep").hidden = false;
+}
+function showCatalogList(){
+  document.getElementById("catalogDetailStep").hidden = true;
+  document.getElementById("catalogListStep").hidden = false;
+  renderCatalogList();
+}
+document.getElementById("catalogBackBtn").addEventListener("click", showCatalogList);
+
+document.getElementById("saveCatalogBtn").addEventListener("click", ()=>{
+  if(!lastResultData) return;
+  saveRecipeToCatalog(lastCatalogName, lastResultData);
+  const btn = document.getElementById("saveCatalogBtn");
+  const old = btn.textContent;
+  btn.textContent = "Сохранено";
+  setTimeout(()=> btn.textContent = old, 1400);
+});
+</script>
+</body>
+</html>
