@@ -250,6 +250,7 @@
         <input type="file" id="fileInput" accept="image/*" hidden>
         <div id="previewWrap"></div>
       </div>
+      <div class="step-desc" style="margin-left:0;margin-top:8px;">или вставьте скриншот сочетанием Ctrl+V</div>
     </div>
 
     <div class="actions">
@@ -427,7 +428,11 @@ const densityGML = {
   "разрыхлитель":0.9,"baking powder":0.9,"fermento":0.9,
   "овсянка":0.41,"oats":0.41,"aveia":0.41,
   "рис":0.85,"rice":0.85,"arroz":0.85,
-  "сливочный сыр":1.0,"cream cheese":1.0,"cream_cheese":1.0
+  "сливочный сыр":1.0,"cream cheese":1.0,"cream_cheese":1.0,
+  "ром":0.95,"rum":0.95,
+  "ликёр":0.95,"ликер":0.95,"liqueur":0.95,
+  "коньяк":0.94,"бренди":0.94,"brandy":0.94,"cognac":0.94,
+  "виски":0.93,"whiskey":0.93,"whisky":0.93
 };
 const mlPerUnit = {
   "cup":236.588,"cups":236.588,"чашка":236.588,"чашки":236.588,"xícara":236.588,"xícaras":236.588,
@@ -543,13 +548,15 @@ document.getElementById("apiKeyClearBtn").addEventListener("click", ()=>{
 });
 
 // ---------- TABS ----------
-document.querySelectorAll(".tab").forEach(tab=>{
-  tab.addEventListener("click", ()=>{
-    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
-    tab.classList.add("active");
-    document.getElementById("tab-text").hidden = tab.dataset.tab !== "text";
-    document.getElementById("tab-image").hidden = tab.dataset.tab !== "image";
+function activateInputTab(tabName){
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.tab === tabName);
   });
+  document.getElementById("tab-text").hidden = tabName !== "text";
+  document.getElementById("tab-image").hidden = tabName !== "image";
+}
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click", ()=> activateInputTab(tab.dataset.tab));
 });
 
 // ---------- TOP-LEVEL VIEW TABS ----------
@@ -567,9 +574,9 @@ document.querySelectorAll(".view-tab").forEach(tab=>{
 let uploadedImageBase64 = null;
 let uploadedImageMediaType = null;
 document.getElementById("fileDrop").addEventListener("click", ()=> document.getElementById("fileInput").click());
-document.getElementById("fileInput").addEventListener("change", (e)=>{
-  const file = e.target.files[0];
-  if(!file) return;
+
+function loadImageFile(file){
+  if(!file || !file.type || !file.type.startsWith("image/")) return;
   uploadedImageMediaType = file.type;
   const reader = new FileReader();
   reader.onload = ()=>{
@@ -579,10 +586,47 @@ document.getElementById("fileInput").addEventListener("change", (e)=>{
     document.getElementById("previewWrap").innerHTML = `<img src="${reader.result}">`;
   };
   reader.readAsDataURL(file);
+}
+
+document.getElementById("fileInput").addEventListener("change", (e)=>{
+  loadImageFile(e.target.files[0]);
+});
+
+// ---------- PASTE SCREENSHOT (Ctrl+V) ----------
+document.addEventListener("paste", (e)=>{
+  if(document.getElementById("view-converter").hidden) return; // catalog tab open — nothing to paste into
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  let imageItem = null;
+  for(const item of items){
+    if(item.type && item.type.startsWith("image/")){ imageItem = item; break; }
+  }
+  if(!imageItem) return; // no image on the clipboard — let normal text paste happen untouched
+  e.preventDefault();
+  activateInputTab("image");
+  loadImageFile(imageItem.getAsFile());
 });
 
 // ---------- STEP 1: PARSE ----------
 let recipeData = null;
+
+const FRACTION_GLYPH_MAP = {
+  "¼":".25","½":".5","¾":".75",
+  "⅓":".33","⅔":".67",
+  "⅕":".2","⅖":".4","⅗":".6","⅘":".8",
+  "⅙":".17","⅚":".83",
+  "⅛":".125","⅜":".375","⅝":".625","⅞":".875"
+};
+function normalizeRecipeText(text){
+  let out = text;
+  // Checkbox/bullet glyphs used as ingredient-list markers — no semantic value, just drop them
+  out = out.replace(/[▢☐□]\s*/g, "");
+  // Fraction glyphs: "1½" -> "1.5" (attached to a preceding digit), "½" -> "0.5" (standalone)
+  out = out.replace(/([0-9])?([¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (match, digit, frac)=>{
+    const dec = FRACTION_GLYPH_MAP[frac];
+    return digit ? digit + dec : "0" + dec;
+  });
+  return out;
+}
 
 document.getElementById("parseBtn").addEventListener("click", async ()=>{
   const statusEl = document.getElementById("parseStatus");
@@ -605,9 +649,11 @@ document.getElementById("parseBtn").addEventListener("click", async ()=>{
 "ingredients": [{"name":"...", "amount": число,
   "unit":"единица измерения ТОЧНО как написано в исходном тексте рецепта, на его языке (например 'г', 'ст.л.', 'чашка', 'xícara', 'colher de sopa', 'шт')",
   "unitNorm":"та же единица, нормализованная на английском для расчётов: g, kg, ml, l, cup, tbsp, tsp, oz, pcs, taste и т.п.",
-  "component":"к какой части торта относится ингредиент: 'sponge' (бисквит/корж — мука, яйца, сахар, разрыхлитель и т.п.), 'cream' (крем/начинка — сливки, маскарпоне, масло, шоколад для крема и т.п.), 'syrup' (пропитка — сироп, ликёр, сок для смачивания коржей) или 'other', если не подходит ни к одному. В первую очередь смотри на заголовки/группы в исходном тексте (например 'Для бисквита', 'Крем', 'Пропитка'); если их нет — суди по типу ингредиента."}],
+  "component":"к какой части торта относится ингредиент: 'sponge' (бисквит/корж — мука, яйца, сахар, разрыхлитель и т.п.), 'cream' (масляный крем/крем-чиз, которым промазывают И между слоями, И снаружи торта — сверху и по бокам: сливки, маскарпоне, масло, крем-чиз и т.п.), 'ganache' (шоколадный ганаш/глазурь — льётся или намазывается ТОЛЬКО сверху торта тонким слоем, НЕ между слоями и не по бокам), 'syrup' (пропитка — сироп, ликёр, ром/коньяк для смачивания коржей, сок) или 'other' (фруктовая начинка/джем/повидло/компот/курд — то, что кладут ТОЛЬКО между слоями, но не намазывают сверху и по бокам как крем; а также посыпка, декор и всё остальное, не подходящее к другим категориям). Фруктовая начинка (например ananas/pineapple, джем, компот) — это ВСЕГДА 'other', а не 'cream': у неё нет слоя сверху/по бокам торта, поэтому она масштабируется линейно, как бисквит. Ганаш — это ВСЕГДА 'ganache', а не 'cream', даже если в том же рецепте отдельно есть масляный крем/frosting — отличай по заголовкам типа 'Ganache' vs 'Buttercream'/'Frosting'. В первую очередь смотри на заголовки/группы в исходном тексте (например 'Для бисквита', 'Крем', 'Ganache', 'Пропитка', 'Начинка'); если их нет — суди по типу ингредиента."}],
 "instructions": ["шаг 1", "шаг 2", ...]}
-Числа в amount — только number (дробные через точку). Если ингредиент без числа (например "по вкусу"), amount: null, unit: как в тексте рецепта (например "по вкусу"), unitNorm: "taste".`;
+Числа в amount — только number (дробные через точку). Если ингредиент без числа (например "по вкусу"), amount: null, unit: как в тексте рецепта (например "по вкусу"), unitNorm: "taste".
+Для счётных/целых ингредиентов без отдельного слова-единицы в тексте (например "2 large eggs", "1 lemon", "3 bananas") — unit и unitNorm берутся ТОЛЬКО из текста ЭТОЙ строки, а не из соседних строк рецепта; используй unitNorm: "pcs" и unit — счётное слово на языке рецепта (например "шт" для русского, "pcs" для английского). Никогда не приписывай ингредиенту единицу измерения (teaspoon, cup, tablespoon и т.п.) из другой строки рецепта.
+Если у ингредиента в тексте указаны ДВЕ величины — приблизительная в бытовых единицах и точный метрический эквивалент в скобках (например "16 oz (452g) cream cheese" или "1 bag (14 oz) coconut") — всегда бери amount, unit и unitNorm из ОДНОЙ и той же пары (предпочитай точный метрический эквивалент в граммах, если он есть), а не число из одной величины с единицей от другой.`;
 
   let content;
   if(isImageTab){
@@ -616,12 +662,18 @@ document.getElementById("parseBtn").addEventListener("click", async ()=>{
       { type:"text", text: instruction }
     ];
   } else {
-    content = [{ type:"text", text: instruction + "\n\nТекст рецепта:\n" + text }];
+    content = [{ type:"text", text: instruction + "\n\nТекст рецепта:\n" + normalizeRecipeText(text) }];
   }
 
   try{
-    const raw = await callClaude([{ role:"user", content }]);
-    const parsed = JSON.parse(stripFences(raw));
+    const raw = await callClaude([{ role:"user", content }], {max_tokens: 4096});
+    let parsed;
+    try{
+      parsed = JSON.parse(stripFences(raw));
+    }catch(parseErr){
+      console.error("Не удалось разобрать JSON от модели. Полный ответ:", raw);
+      throw new Error("Модель вернула повреждённый или неполный JSON. Подробности — в консоли браузера (F12). Попробуйте сократить рецепт или повторить попытку.");
+    }
     recipeData = parsed;
     fillStep2(parsed);
     setStatus(statusEl, "Готово", false);
@@ -649,7 +701,34 @@ function fillStep2(data){
   updateCreamDistroVisibility();
 }
 
-const VALID_COMPONENTS = ["sponge","cream","syrup","other"];
+const VALID_COMPONENTS = ["sponge","cream","ganache","syrup","other"];
+
+// Fruit fillings (jam/compote/curd/fresh-fruit filling) get spread only between layers,
+// never over the top/sides like frosting — the model sometimes still tags them "cream"
+// (since "cream" historically also meant "filling"), so this is a deterministic backstop
+// that reroutes them to "other" (linear sponge-like scaling) regardless of the model's call.
+const FRUIT_FILLING_KEYWORDS = [
+  "ananas","ananás","pineapple","джем","повидло","варенье","конфитюр",
+  "compote","компот","мармелад","curd","курд","мусс","jam","jelly","желе","confiture"
+];
+// Ganache is poured only on top of the cake (area-only scaling), unlike buttercream/frosting
+// which covers the top, sides, and between layers — so it needs its own component and formula
+// even when the model still lumps it in with "cream".
+const GANACHE_KEYWORDS = ["ganache","ганаш"];
+function looksLikeFruitFilling(name){
+  const lower = (name||"").toLowerCase();
+  return FRUIT_FILLING_KEYWORDS.some(k => lower.includes(k));
+}
+function looksLikeGanache(name){
+  const lower = (name||"").toLowerCase();
+  return GANACHE_KEYWORDS.some(k => lower.includes(k));
+}
+function resolveComponent(ing){
+  let component = VALID_COMPONENTS.includes(ing.component) ? ing.component : "other";
+  if(component === "cream" && looksLikeFruitFilling(ing.name)) component = "other";
+  if(component === "cream" && looksLikeGanache(ing.name)) component = "ganache";
+  return component;
+}
 
 function addIngredientRow(ing){
   const tr = document.createElement("tr");
@@ -661,6 +740,7 @@ function addIngredientRow(ing){
       <select class="ing-component">
         <option value="sponge">Бисквит</option>
         <option value="cream">Крем</option>
+        <option value="ganache">Ганаш</option>
         <option value="syrup">Пропитка</option>
         <option value="other">Другое</option>
       </select>
@@ -669,7 +749,7 @@ function addIngredientRow(ing){
   `;
   tr.dataset.unitNorm = ing.unitNorm || "";
   const compSelect = tr.querySelector(".ing-component");
-  compSelect.value = VALID_COMPONENTS.includes(ing.component) ? ing.component : "other";
+  compSelect.value = resolveComponent(ing);
   updateCreamRowHighlight(tr);
   compSelect.addEventListener("change", ()=>{
     updateCreamRowHighlight(tr);
@@ -802,7 +882,8 @@ function updateCreamDistroVisibility(){
   document.getElementById("creamDistroWrap").hidden = !hasCreamIngredients();
 }
 function updateCreamRowHighlight(tr){
-  tr.classList.toggle("cream-row", tr.querySelector(".ing-component").value === "cream");
+  const val = tr.querySelector(".ing-component").value;
+  tr.classList.toggle("cream-row", val === "cream" || val === "ganache");
 }
 
 // ---------- CONVERSION LOGIC ----------
@@ -885,16 +966,27 @@ function buildCatalogName(baseTitle, opts){
   return (baseTitle || "Рецепт") + suffix;
 }
 
-function applyPanScale(ingredients, factor, creamFactors, creamSplit){
+function applyPanScale(ingredients, factor, creamFactors, creamSplit, deferRoundingForGramsStep){
+  // If a grams-conversion step still runs after this one, don't round here — rounding a
+  // fractional cup/tbsp amount to the nearest 0.1 loses real precision (e.g. 0.16 cup rounds
+  // to 0.2, a ~22% error) that then compounds through the density multiplication. Let the
+  // grams step do the one rounding that actually reaches the display.
   return ingredients.map(ing=>{
     if(ing.amount == null) return ing;
+    const willBeGramConverted = deferRoundingForGramsStep && mlPerUnit[getUnitKey(ing)] !== undefined;
+    const finish = willBeGramConverted ? (n=>n) : roundNice;
     if(ing.component === "cream" && creamFactors && creamSplit){
       const between = ing.amount * creamSplit.between * creamFactors.betweenFactor;
       const top = ing.amount * creamSplit.top * creamFactors.topFactor;
       const sides = ing.amount * creamSplit.sides * creamFactors.sidesFactor;
-      return { ...ing, amount: roundNice(between + top + sides) };
+      return { ...ing, amount: finish(between + top + sides) };
     }
-    return { ...ing, amount: roundNice(ing.amount * factor) };
+    if(ing.component === "ganache" && creamFactors){
+      // Ganache is only poured on top, in a fixed-thickness layer — it scales with pan
+      // area alone (creamFactors.topFactor), not layer count and not the between/sides split.
+      return { ...ing, amount: finish(ing.amount * creamFactors.topFactor) };
+    }
+    return { ...ing, amount: finish(ing.amount * factor) };
   });
 }
 function roundNice(n){
@@ -941,7 +1033,8 @@ document.getElementById("applyBtn").addEventListener("click", async ()=>{
       const factor = getTotalScaleFactor();
       const creamFactors = getCreamFactors();
       const creamSplit = getCreamSplit();
-      data.ingredients = applyPanScale(data.ingredients, factor, creamFactors, creamSplit);
+      const willConvertUnits = document.getElementById("unitsToggle").checked;
+      data.ingredients = applyPanScale(data.ingredients, factor, creamFactors, creamSplit, willConvertUnits);
       data._panFactor = factor;
     }
     if(document.getElementById("unitsToggle").checked){
@@ -975,8 +1068,8 @@ document.getElementById("applyBtn").addEventListener("click", async ()=>{
   document.getElementById("applyBtn").disabled = false;
 });
 
-const COMPONENT_LABELS = { sponge: "Бисквит", cream: "Крем", syrup: "Пропитка", other: "Другое" };
-const COMPONENT_ORDER = ["sponge","cream","syrup","other"];
+const COMPONENT_LABELS = { sponge: "Бисквит", cream: "Крем", ganache: "Ганаш", syrup: "Пропитка", other: "Другое" };
+const COMPONENT_ORDER = ["sponge","cream","ganache","syrup","other"];
 
 function ingredientListHtml(list){
   return `<ul>${list.map(i=>`<li><span class="amount-chip">${i.amount ?? ""} ${escapeHtml(i.unit||"")}</span> <span>${escapeHtml(i.name)}</span></li>`).join("")}</ul>`;

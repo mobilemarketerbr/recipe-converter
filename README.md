@@ -1,41 +1,49 @@
-# Конвертер рецептов
+# Recipe Converter
 
-Прототип кухонного инструмента для тортов и выпечки. Распознаёт рецепт из текста или фото и помогает пересчитать его под нужные параметры:
+A recipe conversion tool: recognizes recipes from text, screenshots, or pasted images, then scales them for pan size, layer count, and unit conversion, with translation support.
 
-- **Распознавание рецепта** — из вставленного текста или скриншота, с автоматическим определением компонентов (бисквит / крем / пропитка).
-- **Пересчёт под форму и число слоёв** — по площади формы и количеству коржей.
-- **Отдельная логика для крема** — доли «между слоями / верх / бока» масштабируются каждая по своей формуле (площадь, периметр, число слоёв), а не линейно как бисквит.
-- **Перевод объёма в граммы** — чашки, столовые/чайные ложки, унции и т.д. по таблице плотностей продуктов.
-- **Перевод на другой язык** — с сохранением исходных единиц измерения или их адаптацией под язык перевода.
-- **Каталог** — сохранение пересчитанных версий рецепта в браузере (localStorage) и просмотр позже.
+## Features
 
-## API-ключ Anthropic
+- Recipe recognition from pasted text, uploaded screenshot, or clipboard paste (Ctrl+V)
+- Pan size & shape conversion (round/rectangular), scaled by area ratio
+- Cake layer count scaling, combined with pan size
+- Component-aware scaling for cakes: sponge/filling/syrup scale linearly; cream/buttercream scales by a configurable between-layers/top/sides split; ganache scales separately (top-only logic)
+- Cup/tbsp/tsp/oz/ml → grams conversion using a built-in density table, with AI fallback for uncommon ingredients
+- Translation between English, Russian, and Portuguese (BR), preserving units in the target language's convention
+- Catalog tab to save and revisit converted recipes (stored in browser localStorage)
 
-Приложение обращается к Claude (Anthropic API) для распознавания рецептов, оценки плотности продуктов и перевода. Есть два режима, переключение между ними — автоматическое:
+## API Key Setup
 
-1. **Серверный ключ (для локальной разработки).** Если в `.env` задан `ANTHROPIC_API_KEY`, все запросы идут через встроенный прокси (`/api/claude`) — ключ остаётся на сервере и никогда не попадает в браузер.
-2. **Свой ключ (bring your own key).** Если серверного ключа нет (например, вы просто открыли статический сайт без бэкенда, или клонировали репозиторий с GitHub без своего `.env`), приложение само переключается на прямой вызов Anthropic API из браузера. Нужно один раз ввести свой ключ через кнопку **«⚙ API-ключ»** в шапке страницы — ключ хранится только в `localStorage` этого браузера и никуда, кроме `api.anthropic.com`, не отправляется.
+The app talks to Claude (Anthropic API) for recipe recognition, density estimation, and translation. There are two ways to provide a key, and the app switches between them automatically — no manual toggle needed:
 
-Получить ключ можно на [console.anthropic.com](https://console.anthropic.com/settings/keys).
+**Option A — server-side key (personal/local use).** Add `ANTHROPIC_API_KEY` to a `.env` file in the project root:
 
-## Запуск
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+The app uses it automatically through the built-in backend proxy (`/api/claude`) — the key stays server-side and never reaches the browser.
+
+**Option B — bring your own key.** If no server-side key is configured (e.g. you cloned the repo from GitHub without a `.env`), the app automatically falls back to prompting for your own Anthropic API key in the UI (via the "⚙ API key" button in the header). It's stored only in your browser's `localStorage` and sent directly to Anthropic's API — never to any server of ours.
+
+Get a key at [console.anthropic.com](https://console.anthropic.com).
+
+## Running Locally
 
 ```bash
 git clone <repo-url>
 cd recipe-converter
+npm install -g vercel   # if not already installed
 ```
 
-**Вариант A — со своим серверным ключом (удобно для разработки):**
+Add your API key (see [API Key Setup](#api-key-setup) above), then:
 
 ```bash
-echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
 vercel dev
 ```
 
-**Вариант B — без сервера, со своим ключом в браузере:**
+Open [http://localhost:3000](http://localhost:3000).
 
-Откройте `index.html` любым статическим сервером (или просто в браузере) и введите свой ключ через «⚙ API-ключ» при первом использовании.
+## Note
 
-## О проекте
-
-Это прототип / личный проект, а не продакшен-сервис. Логика плотностей продуктов, пропорций крема и пр. — приближённая, для собственного использования на кухне.
+This is a personal prototype / portfolio project, not a production service, built iteratively with Claude Code. Density values, cream-split defaults, and similar heuristics are approximate — good enough for home baking, not lab-grade precision.
